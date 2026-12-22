@@ -1,111 +1,97 @@
-# Multimodal Agentic RAG
+# Multimodal Agentic RAG Platform
 
-A full-stack retrieval-augmented generation app for ingesting text, URLs, PDFs, and images into one searchable multimodal workspace. It uses **Gemini Embedding 2** to create shared **768-dimensional embeddings**, offers a 3D view of source and query embeddings, and uses **Google ADK** to answer questions grounded in retrieved content with citations.
+Full-stack multimodal retrieval-augmented generation (RAG) workspace built with Google ADK, Gemini Embedding 2 (768-dimensional embeddings), FastAPI, and React + Vite with JWT/bcrypt authentication.
 
-![Multimodal Agentic RAG architecture](assets/multimodal-agentic-rag-architecture.png)
+## Live Demo
 
-## Features
+- **Live Frontend (Vercel):** https://multimodal-agentic-platform-2gywlelfh.vercel.app
+- **Backend API (Render):** https://multimodal-agentic-platform.onrender.com
+- **Health Check:** https://multimodal-agentic-platform.onrender.com/health
 
-- Ingest text snippets, public URLs, PDF documents, and images.
-- Embed sources and questions in the same 768-dimensional Gemini Embedding 2 space.
-- Explore the embedding space in 3D, including source and query points.
-- Ask questions with Google ADK; answers are grounded in retrieved sources and surfaced with citations.
-- Register and sign in with backend-verified passwords and expiring JWT access tokens.
-- Use the FastAPI backend and React interface locally.
+## Screenshots
 
-## Tech stack
+![Login and Signup](docs/screenshots/auth.png)
 
-| Area | Technologies |
+![Source Ingestion Workspace](docs/screenshots/sources.png)
+
+![Grounded Q&A and Agent Trace](docs/screenshots/ask.png)
+
+## Architecture & Tech Stack
+
+- **Frontend (`frontend/`):** React + Vite single-page application with Vercel rewrite routing, signup/login/current-user authentication flow (`/auth/signup`, `/auth/login`, `/auth/me`), source ingestion UI, and grounded Q&A view.
+- **Backend (`backend/`):** Python 3.12 FastAPI service in `backend/server.py`, with `CORSMiddleware`, PyJWT and bcrypt authentication, a SQLite user store, and an in-memory/ephemeral `RAG_STORE`.
+- **Agentic RAG:** Google ADK `Runner` with `InMemorySessionService`, Gemini Embedding 2 at 768 dimensions, and PCA-based 3D projection metadata for visualizing the embedding space.
+
+## Key API Endpoints
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/health` | Service and ADK readiness with a space summary |
+| `POST` | `/auth/signup` | Register a user and return a JWT access token |
+| `POST` | `/auth/login` | Authenticate a user and return a JWT access token |
+| `GET` | `/auth/me` | Fetch the current authenticated user |
+| `GET` | `/space` | Get current sources, chunks, and projection snapshot |
+| `POST` | `/sources/text` | Add a text source |
+| `POST` | `/sources/url` | Fetch and ingest a public URL |
+| `POST` | `/sources/file` | Upload a file (up to 120 MB) |
+| `DELETE` | `/sources/{source_id}` | Remove a source |
+| `POST` | `/ask` | Retrieve matches (`top_k`) and run ADK synthesis |
+
+## Environment Variables
+
+Configure these variables for deployment:
+
+**Render (`backend/`)**
+
+| Variable | Value or purpose |
 | --- | --- |
-| Backend | Python 3.12, FastAPI, Uvicorn, Google ADK, Gemini Embedding 2 |
-| Frontend | React, Vite |
+| `GOOGLE_API_KEY` | Google API key for Gemini Embedding 2 and the ADK answer flow |
+| `JWT_SECRET_KEY` | A strong, private signing secret |
+| `JWT_ALGORITHM` | `HS256` |
+| `JWT_EXPIRE_MINUTES` | `60` |
+| `ALLOWED_ORIGINS` | Comma-separated allowed origins, including `http://localhost:5177,https://multimodal-agentic-platform-2gywlelfh.vercel.app` |
 
-## Project structure
+**Vercel (`frontend/`)**
 
-```text
-multimodal_agentic_rag/
-├── .gitignore
-├── README.md
-├── assets/
-│   └── multimodal-agentic-rag-architecture.png
-├── backend/
-│   ├── .env.example
-│   ├── agentic_rag_agent/
-│   │   ├── __init__.py
-│   │   └── agent.py
-│   ├── auth.py
-│   ├── app_state.py
-│   ├── rag_store.py
-│   ├── requirements.txt
-│   ├── server.py
-│   ├── test_auth.py
-│   ├── test_concurrent_requests.py
-│   ├── test_projection.py
-│   └── test_request_correctness.py
-└── frontend/
-    ├── index.html
-    ├── package.json
-    ├── package-lock.json
-    ├── tsconfig.json
-    ├── vite.config.ts
-    └── src/
-        ├── App.tsx
-        ├── api.ts
-        ├── auth/
-        │   └── AuthContext.tsx
-        ├── main.tsx
-        ├── pages/
-        │   └── AuthPage.tsx
-        ├── styles.css
-        └── vite-env.d.ts
-```
+| Variable | Value |
+| --- | --- |
+| `VITE_API_URL` | `https://multimodal-agentic-platform.onrender.com` |
 
-## Local setup (Windows PowerShell)
+## Local Development
 
-You will need Python 3.12, Node.js/npm, and a Google API key enabled for Gemini.
+You will need Python 3.12, Node.js/npm, and a Google API key. Configure `backend/.env` with the required environment variables; `backend/.env.example` provides a starting point.
 
-### 1. Configure and run the backend
+**Backend** — from the repository root:
 
-From the project root:
-
-```powershell
+```bash
 cd backend
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-notepad .env
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+# Create .env from .env.example and set GOOGLE_API_KEY and JWT_SECRET_KEY.
+python server.py
 ```
 
-Replace `YOUR_GOOGLE_API_KEY` and `replace_with_a_strong_random_secret` in `backend\.env` with your own values. Generate a JWT secret in PowerShell with:
+The API listens on port `8897` by default. It uses the `PORT` environment variable when one is set.
 
-```powershell
-python -c "import secrets; print(secrets.token_hex(48))"
-```
+**Frontend** — in a separate terminal, from the repository root:
 
-Set that value as `JWT_SECRET_KEY` in `backend\.env`. Keep the `.env` file private. The SQLite user database is created as `backend\users.db` on startup and is ignored by Git. Then start the API:
-
-```powershell
-python -m uvicorn server:app --host 127.0.0.1 --port 8897
-```
-
-The backend is available at [http://127.0.0.1:8897](http://127.0.0.1:8897). Check [http://127.0.0.1:8897/health](http://127.0.0.1:8897/health) for setup status and open [http://127.0.0.1:8897/docs](http://127.0.0.1:8897/docs) for the API documentation.
-
-### 2. Install and run the frontend
-
-Open a second PowerShell window at the project root:
-
-```powershell
+```bash
 cd frontend
 npm install
-$env:VITE_API_URL = "http://127.0.0.1:8897"
 npm run dev
 ```
 
-Open [http://localhost:5177](http://localhost:5177). The Vite server uses port `5177`; `VITE_API_URL` points the frontend to the backend.
+The frontend uses `VITE_API_URL` when set and otherwise connects to the local backend at `http://127.0.0.1:8897`.
 
-Create an account or sign in through the app. The frontend stores the issued access token in browser `localStorage` and validates it against `/auth/me` on load. The backend protects the RAG routes with that token; `/health` and `/docs` remain public.
+## Notes & Limitations
 
-## Attribution
+Render's local filesystem is ephemeral, so SQLite users and `RAG_STORE` data reset on restarts or redeploys. The first `/ask` request after an idle period may also experience cold-start latency.
+
+## Acknowledgment
 
 This project is adapted from [Shubhamsaboo/awesome-llm-apps](https://github.com/Shubhamsaboo/awesome-llm-apps), specifically [`rag_tutorials/multimodal_agentic_rag`](https://github.com/Shubhamsaboo/awesome-llm-apps/tree/main/rag_tutorials/multimodal_agentic_rag). Credit for the original project and tutorial belongs to its authors and contributors.
+
+## Author
+
+Sampath Kumar Kothapalli — [GitHub](https://github.com/sampathkumarkothapalli) | [LinkedIn](https://www.linkedin.com/in/sampath-kumar-kothapalli)
